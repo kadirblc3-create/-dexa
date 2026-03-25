@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ÖDEXA</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  const cfg = {
+    apiKey:"AIzaSyCmgfHPZ6XzVM8ulOAb9kLgDPLQd-Dab9E",
+    authDomain:"odexa-31dee.firebaseapp.com",
+    databaseURL:"https://odexa-31dee-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId:"odexa-31dee",
+    storageBucket:"odexa-31dee.firebasestorage.app",
+    messagingSenderId:"1091742633078",
+    appId:"1:1091742633078:web:f7513f388751c0f1552357"
+  };
+  const app = initializeApp(cfg);
+  const db = getDatabase(app);
+  window._fbDb = db; window._fbRef = ref; window._fbSet = set;
+
+  onValue(ref(db,'/ortakHarcamalar'), snap => {
+    const d = snap.val();
+    if (!d || window._fbWriting) return;
+    if (d.leftExpenses) state.leftExpenses = Object.values(d.leftExpenses);
+    if (d.rightExpenses) state.rightExpenses = Object.values(d.rightExpenses);
+    if (d.leftName) state.leftName = d.leftName;
+    if (d.rightName) state.rightName = d.rightName;
+    save(); renderOrtak();
+  });
+  onValue(ref(db,'/genelTakip'), snap => {
+    const d = snap.val();
+    if (!d || window._fbWriting) return;
+    state.genelExpenses = Object.values(d);
+    save(); renderGenel();
+  });
+  showStatusBadge('🔥 Firebase bağlandı','green');
+</script>
+<style>
+:root{--blue-dark:#125cb9;--blue-light:#1b9edd;--bg:#f4f7fc;--white:#ffffff;--text:#1a2233;--text-muted:#6b7a99;--border:#e2e8f5;--red:#e53e3e;--green:#38a169;--shadow:0 4px 24px rgba(18,92,185,0.10);--radius:16px;--radius-sm:10px;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* HEADER */
+header{background:linear-gradient(135deg,var(--blue-dark) 0%,var(--blue-light) 100%);padding:0 32px;display:flex;align-items:center;justify-content:space-between;height:68px;box-shadow:0 4px 20px rgba(18,92,185,0.18);position:sticky;top:0;z-index:100;}
+.logo{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;color:#fff;letter-spacing:3px;text-transform:uppercase;display:flex;align-items:center;gap:10px;}
+.logo span{color:rgba(255,255,255,0.55);}
+.logo img{height:38px;width:auto;border-radius:6px;object-fit:contain;}
+nav{display:flex;gap:4px;}
+nav button{font-family:'DM Sans',sans-serif;font-weight:500;font-size:13px;letter-spacing:.5px;padding:8px 18px;border:none;border-radius:30px;cursor:pointer;transition:all .2s;color:rgba(255,255,255,0.75);background:rgba(255,255,255,0.1);}
+nav button:hover{background:rgba(255,255,255,0.2);color:#fff;}
+nav button.active{background:#fff;color:var(--blue-dark);font-weight:600;}
+.header-right{display:flex;align-items:center;gap:8px;}
+.dark-toggle{width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,0.15);color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s;}
+.dark-toggle:hover{background:rgba(255,255,255,0.25);}
+#status-badge{font-size:11px;font-weight:600;padding:5px 12px;border-radius:20px;background:rgba(255,255,255,0.15);color:#fff;transition:all .4s;display:none;}
+#status-badge.show{display:block;}
+.btn-logo-upload{font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;padding:7px 14px;border-radius:20px;border:1.5px dashed rgba(255,255,255,0.4);background:transparent;color:rgba(255,255,255,0.85);cursor:pointer;transition:all .2s;}
+.btn-logo-upload:hover{background:rgba(255,255,255,0.15);}
+.hidden-file{display:none;}
+
+/* MAIN */
+main{max-width:1280px;margin:0 auto;padding:32px 24px;}
+.page{display:none;animation:fadeIn .3s ease;}
+.page.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.card{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;border:1px solid var(--border);}
+
+/* SUMMARY BAR */
+.summary-bar{background:linear-gradient(135deg,var(--blue-dark) 0%,var(--blue-light) 100%);border-radius:var(--radius);padding:28px 32px;color:#fff;display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;box-shadow:0 8px 32px rgba(18,92,185,0.22);gap:16px;flex-wrap:wrap;}
+.summary-block{text-align:center;}
+.summary-block .label{font-size:11px;letter-spacing:1.5px;opacity:.75;text-transform:uppercase;margin-bottom:6px;}
+.summary-block .amount{font-family:'Syne',sans-serif;font-size:32px;font-weight:700;}
+.summary-block .half{font-size:13px;opacity:.8;margin-top:4px;}
+.summary-divider{width:1px;height:60px;background:rgba(255,255,255,0.2);}
+.balance-chip{background:rgba(255,255,255,0.15);border-radius:50px;padding:10px 24px;font-size:13px;font-weight:600;text-align:center;border:1px solid rgba(255,255,255,0.25);}
+
+.columns-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
+@media(max-width:768px){.columns-grid{grid-template-columns:1fr;}}
+.col-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.col-name{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--blue-dark);cursor:pointer;display:flex;align-items:center;gap:8px;}
+.col-name:hover .edit-icon{opacity:1;}
+.edit-icon{opacity:0;font-size:14px;transition:opacity .2s;}
+.col-total-badge{background:linear-gradient(135deg,var(--blue-dark),var(--blue-light));color:#fff;padding:6px 14px;border-radius:30px;font-size:13px;font-weight:600;}
+
+/* IMPORT ROW */
+.import-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+.btn-import{font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;padding:7px 14px;border-radius:20px;border:1.5px dashed var(--blue-light);background:#ebf8ff;cursor:pointer;transition:all .2s;color:var(--blue-dark);}
+.btn-import:hover{background:var(--blue-light);color:#fff;border-style:solid;}
+
+/* ADD FORM */
+.add-form{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-bottom:16px;}
+@media(max-width:900px){.add-form{grid-template-columns:1fr 1fr;}}
+@media(max-width:600px){.add-form{grid-template-columns:1fr;}}
+.add-form input,.genel-inp{font-family:'DM Sans',sans-serif;font-size:13px;padding:10px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);outline:none;color:var(--text);background:var(--bg);transition:border-color .2s;width:100%;}
+.add-form input:focus,.genel-inp:focus{border-color:var(--blue-light);background:#fff;}
+.btn-add{font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;padding:10px 18px;background:linear-gradient(135deg,var(--blue-dark),var(--blue-light));color:#fff;border:none;border-radius:var(--radius-sm);cursor:pointer;transition:opacity .2s,transform .1s;white-space:nowrap;}
+.btn-add:hover{opacity:.9;transform:translateY(-1px);}
+.btn-add:active{transform:translateY(0);}
+
+/* EXPENSE LIST */
+.expense-list{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;padding-right:4px;}
+.expense-list::-webkit-scrollbar{width:4px;}
+.expense-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+.expense-item{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:var(--radius-sm);border:1.5px solid var(--border);background:var(--bg);transition:all .25s;position:relative;flex-wrap:wrap;}
+.expense-item.paid{background:#fff5f5;border-color:#feb2b2;opacity:.75;}
+.expense-item.editing{border-color:var(--blue-light);background:#ebf8ff;}
+.expense-item.paid .exp-desc,.expense-item.paid .exp-date,.expense-item.paid .exp-due{text-decoration:line-through;color:var(--text-muted);}
+.exp-desc{flex:1;font-size:13px;font-weight:500;}
+.exp-date,.exp-due{font-size:11px;color:var(--text-muted);}
+.exp-amount{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--blue-dark);white-space:nowrap;}
+.expense-item.paid .exp-amount{color:var(--red);}
+.btn-paid{font-size:11px;font-weight:600;padding:5px 10px;border-radius:20px;border:none;cursor:pointer;transition:all .2s;white-space:nowrap;}
+.btn-paid.unpaid{background:#ebf8ff;color:var(--blue-light);}
+.btn-paid.unpaid:hover{background:var(--blue-light);color:#fff;}
+.btn-paid.is-paid{background:#fff5f5;color:var(--red);}
+.btn-edit-sm{font-size:11px;font-weight:600;padding:5px 10px;border-radius:20px;border:1.5px solid var(--border);background:var(--white);cursor:pointer;color:var(--text-muted);transition:all .2s;white-space:nowrap;}
+.btn-edit-sm:hover{border-color:var(--blue-light);color:var(--blue-dark);}
+.btn-save-inline{font-size:11px;font-weight:600;padding:5px 12px;border-radius:20px;border:none;background:var(--green);color:#fff;cursor:pointer;white-space:nowrap;}
+.btn-save-inline:hover{opacity:.85;}
+.btn-del{font-size:13px;background:none;border:none;cursor:pointer;color:var(--text-muted);padding:4px;border-radius:6px;transition:color .2s;}
+.btn-del:hover{color:var(--red);}
+.edit-row{display:flex;gap:6px;flex-wrap:wrap;width:100%;margin-top:8px;}
+.edit-row input,.table-edit-input{font-family:'DM Sans',sans-serif;font-size:12px;padding:7px 10px;border:1.5px solid var(--blue-light);border-radius:8px;outline:none;color:var(--text);background:var(--white);flex:1;min-width:70px;}
+
+.col-footer{margin-top:16px;padding-top:16px;border-top:1.5px dashed var(--border);display:flex;justify-content:space-between;align-items:center;}
+.col-footer .total-label{font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;}
+.col-footer .total-val{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--blue-dark);}
+.col-footer .half-val{font-size:12px;color:var(--text-muted);}
+
+/* PAGE 2 */
+.page-toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px;}
+.search-wrap{position:relative;flex:1;min-width:180px;}
+.search-box{width:100%;font-family:'DM Sans',sans-serif;font-size:13px;padding:10px 14px 10px 38px;border:1.5px solid var(--border);border-radius:var(--radius-sm);outline:none;background:var(--white);transition:border-color .2s;}
+.search-box:focus{border-color:var(--blue-light);}
+.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:14px;pointer-events:none;}
+.filter-btn{font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;padding:9px 16px;border-radius:30px;border:1.5px solid var(--border);background:var(--white);cursor:pointer;transition:all .2s;color:var(--text-muted);}
+.filter-btn:hover,.filter-btn.active{background:var(--blue-dark);color:#fff;border-color:var(--blue-dark);}
+.btn-danger{font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;padding:9px 16px;border-radius:30px;border:1.5px solid #feb2b2;background:#fff5f5;cursor:pointer;transition:all .2s;color:var(--red);}
+.btn-danger:hover{background:var(--red);color:#fff;}
+.btn-export{font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;padding:9px 16px;border-radius:30px;border:1.5px solid var(--border);background:var(--white);cursor:pointer;transition:all .2s;color:var(--text-muted);}
+.btn-export:hover{background:var(--green);color:#fff;border-color:var(--green);}
+
+/* TABLE */
+.expense-table{width:100%;border-collapse:collapse;}
+.expense-table th{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);padding:10px 12px;text-align:left;border-bottom:2px solid var(--border);}
+.expense-table td{padding:12px 12px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.expense-table tr:hover td{background:#f8faff;}
+.expense-table tr.paid-row td{background:#fff5f5;}
+.expense-table tr.paid-row .td-desc{text-decoration:line-through;color:var(--text-muted);}
+.expense-table tr.paid-row .td-amount{color:var(--red);}
+.expense-table tr.editing-row td{background:#ebf8ff;}
+.td-amount{font-family:'Syne',sans-serif;font-weight:700;color:var(--blue-dark);}
+.td-check input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--blue-dark);}
+.total-row{display:flex;align-items:center;justify-content:space-between;margin-top:20px;padding-top:16px;border-top:2px solid var(--border);}
+.total-row .lbl{font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;}
+.total-row .val{font-family:'Syne',sans-serif;font-size:24px;font-weight:700;color:var(--blue-dark);}
+.empty-state{text-align:center;padding:48px 0;color:var(--text-muted);font-size:14px;}
+.genel-add-form{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;margin-bottom:20px;}
+@media(max-width:900px){.genel-add-form{grid-template-columns:1fr 1fr;}}
+
+/* CHARTS */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
+@media(max-width:768px){.charts-grid{grid-template-columns:1fr;}}
+.chart-card{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;border:1px solid var(--border);}
+.chart-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--blue-dark);margin-bottom:20px;}
+.chart-wrap{position:relative;height:260px;}
+.chart-full{grid-column:1/-1;}
+
+/* PAGE TITLE */
+.page-title{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--blue-dark);margin-bottom:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.page-title-badge{font-size:12px;font-weight:600;background:linear-gradient(135deg,var(--blue-dark),var(--blue-light));color:#fff;padding:4px 12px;border-radius:20px;}
+
+/* DARK MODE */
+body.dark{--bg:#0f1623;--white:#18222f;--text:#e8edf5;--text-muted:#7b8caa;--border:#2a3548;--shadow:0 4px 24px rgba(0,0,0,0.25);}
+body.dark .btn-import{background:#1a2a3a;}
+body.dark .expense-table tr:hover td{background:#1e2d42;}
+body.dark .expense-table tr.paid-row td{background:#2a1a1a;}
+body.dark .expense-table tr.editing-row td{background:#1a2a38;}
+body.dark .expense-item.editing{background:#1a2a38;}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:200;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--white);border-radius:var(--radius);padding:32px;width:340px;box-shadow:0 20px 60px rgba(0,0,0,0.2);animation:fadeIn .2s ease;}
+.modal h3{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:16px;color:var(--blue-dark);}
+.modal input{width:100%;font-family:'DM Sans',sans-serif;font-size:15px;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);outline:none;margin-bottom:16px;color:var(--text);background:var(--bg);}
+.modal input:focus{border-color:var(--blue-light);}
+.modal-btns{display:flex;gap:10px;justify-content:flex-end;}
+.modal-btns button{font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--radius-sm);border:none;cursor:pointer;transition:all .2s;}
+.btn-cancel{background:var(--bg);color:var(--text-muted);}
+.btn-confirm{background:linear-gradient(135deg,var(--blue-dark),var(--blue-light));color:#fff;}
+
+/* TOAST */
+#toast{position:fixed;bottom:24px;right:24px;background:#1a2233;color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,0.2);transform:translateY(80px);opacity:0;transition:all .3s;z-index:999;}
+#toast.show{transform:translateY(0);opacity:1;}
+
+@media(max-width:640px){header{flex-wrap:wrap;height:auto;padding:12px 16px;gap:10px;}nav button{font-size:11px;padding:7px 12px;}.logo{font-size:22px;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <img id="logo-img" src="" alt="" style="display:none">
+    <span id="logo-text">ÖDE<span>XA</span></span>
+  </div>
+  <nav>
+    <button class="active" onclick="showPage('ortak')">Ortak Harcama</button>
+    <button onclick="showPage('genel')">Genel Takip</button>
+    <button onclick="showPage('grafik')">Grafikler</button>
+  </nav>
+  <div class="header-right">
+    <span id="status-badge">🔥 Firebase</span>
+    <label class="btn-logo-upload" title="Logo yükle (PDF'lere eklenir)">
+      🖼 Logo
+      <input type="file" class="hidden-file" id="logo-file-input" accept="image/*" onchange="handleLogoUpload(event)">
+    </label>
+    <button class="dark-toggle" onclick="toggleDark()" title="Tema">🌙</button>
+  </div>
+</header>
+
+<!-- Hidden file inputs -->
+<input type="file" class="hidden-file" id="imp-xl-ortak" accept=".xlsx,.xls" onchange="importExcelOrtak(event)">
+<input type="file" class="hidden-file" id="imp-xl-genel" accept=".xlsx,.xls" onchange="importExcelGenel(event)">
+<input type="file" class="hidden-file" id="imp-pdf-ortak" accept=".pdf" onchange="importPDF(event,'ortak')">
+<input type="file" class="hidden-file" id="imp-pdf-genel" accept=".pdf" onchange="importPDF(event,'genel')">
+
+<main>
+  <!-- PAGE 1: ORTAK -->
+  <div id="page-ortak" class="page active">
+    <div class="page-title">
+      Ortak Harcama
+      <span class="page-title-badge" id="ortak-count-badge">0 kayıt</span>
+      <button class="btn-export" style="font-size:12px;padding:8px 16px;margin-left:auto" onclick="exportPDFOrtak()">📄 PDF İndir</button>
+    </div>
+    <div class="summary-bar">
+      <div class="summary-block">
+        <div class="label" id="left-label-sum">KADİR</div>
+        <div class="amount" id="left-total-sum">₺0</div>
+        <div class="half" id="left-half-sum">Payı: ₺0</div>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="balance-chip" id="balance-chip">Denge hesaplanıyor...</div>
+      <div class="summary-divider"></div>
+      <div class="summary-block">
+        <div class="label" id="right-label-sum">SEZER</div>
+        <div class="amount" id="right-total-sum">₺0</div>
+        <div class="half" id="right-half-sum">Payı: ₺0</div>
+      </div>
+    </div>
+    <div class="columns-grid">
+      <!-- LEFT -->
+      <div class="card">
+        <div class="col-header">
+          <div class="col-name" onclick="editName('left')">
+            <span id="left-col-name">KADİR</span><span class="edit-icon">✏️</span>
+          </div>
+          <span class="col-total-badge" id="left-badge">₺0</span>
+        </div>
+        <div class="import-row">
+          <button class="btn-import" onclick="document.getElementById('imp-xl-ortak').dataset.side='left';document.getElementById('imp-xl-ortak').click()">📊 Excel Yükle</button>
+          <button class="btn-import" onclick="document.getElementById('imp-pdf-ortak').dataset.side='left';document.getElementById('imp-pdf-ortak').click()">📄 PDF Yükle</button>
+        </div>
+        <div class="add-form">
+          <input type="text" id="left-desc" placeholder="Açıklama">
+          <input type="date" id="left-date">
+          <input type="date" id="left-due">
+          <input type="text" id="left-amount" placeholder="Tutar (₺)" oninput="formatCurrency(this)">
+          <button class="btn-add" onclick="addExpense('left')" style="grid-column:1/-1">+ Ekle</button>
+        </div>
+        <div class="expense-list" id="left-list"></div>
+        <div class="col-footer">
+          <div>
+            <div class="total-label">Toplam</div>
+            <div class="total-val" id="left-total">₺0</div>
+            <div class="half-val" id="left-half">Payı: ₺0</div>
+          </div>
+        </div>
+      </div>
+      <!-- RIGHT -->
+      <div class="card">
+        <div class="col-header">
+          <div class="col-name" onclick="editName('right')">
+            <span id="right-col-name">SEZER</span><span class="edit-icon">✏️</span>
+          </div>
+          <span class="col-total-badge" id="right-badge">₺0</span>
+        </div>
+        <div class="import-row">
+          <button class="btn-import" onclick="document.getElementById('imp-xl-ortak').dataset.side='right';document.getElementById('imp-xl-ortak').click()">📊 Excel Yükle</button>
+          <button class="btn-import" onclick="document.getElementById('imp-pdf-ortak').dataset.side='right';document.getElementById('imp-pdf-ortak').click()">📄 PDF Yükle</button>
+        </div>
+        <div class="add-form">
+          <input type="text" id="right-desc" placeholder="Açıklama">
+          <input type="date" id="right-date">
+          <input type="date" id="right-due">
+          <input type="text" id="right-amount" placeholder="Tutar (₺)" oninput="formatCurrency(this)">
+          <button class="btn-add" onclick="addExpense('right')" style="grid-column:1/-1">+ Ekle</button>
+        </div>
+        <div class="expense-list" id="right-list"></div>
+        <div class="col-footer">
+          <div>
+            <div class="total-label">Toplam</div>
+            <div class="total-val" id="right-total">₺0</div>
+            <div class="half-val" id="right-half">Payı: ₺0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 2: GENEL -->
+  <div id="page-genel" class="page">
+    <div class="page-title">
+      Genel Harcama Takip
+      <span class="page-title-badge" id="genel-count-badge">0 kayıt</span>
+    </div>
+    <div class="card">
+      <div class="import-row">
+        <button class="btn-import" onclick="document.getElementById('imp-xl-genel').click()">📊 Excel Yükle</button>
+        <button class="btn-import" onclick="document.getElementById('imp-pdf-genel').click()">📄 PDF Yükle</button>
+      </div>
+      <div class="genel-add-form">
+        <input class="genel-inp" type="text" id="g-desc" placeholder="Açıklama">
+        <input class="genel-inp" type="date" id="g-date">
+        <input class="genel-inp" type="date" id="g-due">
+        <input class="genel-inp" type="text" id="g-amount" placeholder="Tutar (₺)" oninput="formatCurrency(this)">
+        <button class="btn-add" onclick="addGenel()">+ Ekle</button>
+      </div>
+      <div class="page-toolbar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" class="search-box" id="genel-search" placeholder="Ara..." oninput="renderGenel()">
+        </div>
+        <button class="filter-btn active" id="filter-all" onclick="setFilter('all')">Tümü</button>
+        <button class="filter-btn" id="filter-paid" onclick="setFilter('paid')">Ödendi</button>
+        <button class="filter-btn" id="filter-unpaid" onclick="setFilter('unpaid')">Ödenmedi</button>
+        <button class="btn-danger" onclick="bulkDelete()">Seçilenleri Sil</button>
+        <button class="btn-export" onclick="exportExcel()">📊 Excel</button>
+        <button class="btn-export" onclick="exportPDF()">📄 PDF</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="expense-table">
+          <thead>
+            <tr>
+              <th class="td-check"><input type="checkbox" id="select-all" onchange="toggleSelectAll(this)"></th>
+              <th>Açıklama</th><th>Tarih</th><th>Son Tarih</th><th>Tutar</th><th>Durum</th>
+              <th style="text-align:center">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="genel-tbody"></tbody>
+        </table>
+      </div>
+      <div id="genel-empty" class="empty-state" style="display:none">Henüz harcama eklenmedi.</div>
+      <div class="total-row">
+        <span class="lbl">Toplam Harcama</span>
+        <span class="val" id="genel-total">₺0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 3: GRAFIK -->
+  <div id="page-grafik" class="page">
+    <div class="page-title">Grafikler</div>
+    <div class="charts-grid">
+      <div class="chart-card"><div class="chart-title">📊 Ortak Harcama Karşılaştırması</div><div class="chart-wrap"><canvas id="chart-ortak-bar"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">🥧 Ortak Harcama Dağılımı</div><div class="chart-wrap"><canvas id="chart-ortak-pie"></canvas></div></div>
+      <div class="chart-card chart-full"><div class="chart-title">📈 Genel Harcama – Aylık Özet</div><div class="chart-wrap"><canvas id="chart-genel-monthly"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">✅ Ödeme Durumu Dağılımı</div><div class="chart-wrap"><canvas id="chart-paid-status"></canvas></div></div>
+    </div>
+  </div>
+</main>
+
+<!-- NAME MODAL -->
+<div class="modal-overlay" id="name-modal">
+  <div class="modal">
+    <h3>İsim Düzenle</h3>
+    <input type="text" id="modal-input" placeholder="Yeni isim girin...">
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">İptal</button>
+      <button class="btn-confirm" onclick="confirmName()">Kaydet</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+// ===================== STATE =====================
+let state = { leftName:'KADİR', rightName:'SEZER', leftExpenses:[], rightExpenses:[], genelExpenses:[] };
+let genelFilter = 'all';
+let editingNameSide = null;
+let chartOrtakBar, chartOrtakPie, chartGenelMonthly, chartPaidStatus;
+let _logoBase64 = null;
+let _editingGenelId = null;
+window._fbWriting = false;
+
+// ===================== STORAGE =====================
+function save() { localStorage.setItem('odexa', JSON.stringify(state)); }
+function load() {
+  const d = localStorage.getItem('odexa');
+  if (d) state = JSON.parse(d);
+  const lg = localStorage.getItem('odexa_logo');
+  if (lg) applyLogo(lg);
+}
+
+// ===================== UTILS =====================
+function fmt(n) { return '₺' + Number(n).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtInput(n) { return Number(n).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+function todayStr() { return new Date().toISOString().slice(0,10); }
+function showToast(msg, ms=2800) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._tid); t._tid = setTimeout(() => t.classList.remove('show'), ms);
+}
+function showStatusBadge(msg, color) {
+  const b = document.getElementById('status-badge');
+  b.textContent = msg; b.classList.add('show');
+  b.style.background = color==='green' ? 'rgba(56,161,105,0.35)' : 'rgba(229,62,62,0.35)';
+  setTimeout(() => b.classList.remove('show'), 5000);
+}
+
+// ===================== CURRENCY FORMAT =====================
+function formatCurrency(input) {
+  const raw = input.value;
+  // Keep only digits and comma
+  let cleaned = raw.replace(/[^0-9,]/g, '');
+  const parts = cleaned.split(',');
+  let intPart = parts[0].replace(/^0+(?=\d)/, '');
+  const decPart = parts.length > 1 ? parts[1].slice(0,2) : null;
+  // Add thousand separators
+  if (intPart.length > 3) {
+    intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+  input.value = decPart !== null ? intPart + ',' + decPart : intPart;
+}
+
+function parseCurrency(val) {
+  if (val === undefined || val === null || val === '') return NaN;
+  const s = String(val).trim().replace(/\./g, '').replace(',', '.');
+  return parseFloat(s);
+}
+
+// ===================== LOGO =====================
+function handleLogoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => { _logoBase64 = ev.target.result; localStorage.setItem('odexa_logo', _logoBase64); applyLogo(_logoBase64); };
+  reader.readAsDataURL(file);
+}
+function applyLogo(b64) {
+  _logoBase64 = b64;
+  const img = document.getElementById('logo-img');
+  img.src = b64; img.style.display = 'block';
+  document.getElementById('logo-text').style.display = 'none';
+}
+
+// ===================== FIREBASE SYNC =====================
+function syncWithFirebase() {
+  if (!window._fbDb) return;
+  window._fbWriting = true;
+  try {
+    const db = window._fbDb, ref = window._fbRef, set = window._fbSet;
+    const ortakData = { leftName:state.leftName, rightName:state.rightName, leftExpenses:{}, rightExpenses:{} };
+    state.leftExpenses.forEach(e => { ortakData.leftExpenses[e.id] = e; });
+    state.rightExpenses.forEach(e => { ortakData.rightExpenses[e.id] = e; });
+    set(ref(db,'/ortakHarcamalar'), ortakData);
+    const genelData = {};
+    state.genelExpenses.forEach(e => { genelData[e.id] = e; });
+    set(ref(db,'/genelTakip'), genelData);
+  } catch(err) { console.warn('Firebase sync err:', err); }
+  setTimeout(() => { window._fbWriting = false; }, 1500);
+}
+
+// ===================== PAGE =====================
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach((b,i) => b.classList.toggle('active', ['ortak','genel','grafik'][i]===p));
+  document.getElementById('page-'+p).classList.add('active');
+  if (p==='grafik') setTimeout(renderCharts, 50);
+}
+
+// ===================== ORTAK - ORIGINAL FUNCTIONS (UNTOUCHED) =====================
+function addExpense(side) {
+  const desc = document.getElementById(side+'-desc').value.trim();
+  const date = document.getElementById(side+'-date').value || todayStr();
+  const due = document.getElementById(side+'-due').value;
+  const amount = parseCurrency(document.getElementById(side+'-amount').value);
+  if (!desc || isNaN(amount) || amount <= 0) { showToast('⚠️ Açıklama ve geçerli tutar giriniz'); return; }
+  const exp = { id:uid(), desc, date, due, amount, paid:false };
+  state[side+'Expenses'].push(exp);
+  save(); syncWithFirebase(); renderOrtak();
+  document.getElementById(side+'-desc').value = '';
+  document.getElementById(side+'-amount').value = '';
+}
+
+function togglePaid(side, id) {
+  const arr = state[side+'Expenses'];
+  const i = arr.findIndex(e => e.id===id);
+  if (i > -1) { arr[i].paid = !arr[i].paid; save(); syncWithFirebase(); renderOrtak(); }
+}
+
+function deleteExp(side, id) {
+  state[side+'Expenses'] = state[side+'Expenses'].filter(e => e.id!==id);
+  save(); syncWithFirebase(); renderOrtak();
+}
+
+// ===================== ORTAK EDIT (NEW) =====================
+function editExpense(id, side) {
+  const arr = state[side+'Expenses'];
+  const e = arr.find(x => x.id===id);
+  if (!e) return;
+  const item = document.getElementById('item-'+id);
+  if (!item) return;
+  item.classList.add('editing');
+  item.innerHTML = `
+    <div class="edit-row" style="width:100%">
+      <input id="ei-desc-${id}" value="${e.desc.replace(/"/g,'&quot;')}" placeholder="Açıklama" style="flex:2;min-width:120px;font-family:'DM Sans',sans-serif;font-size:12px;padding:7px 10px;border:1.5px solid var(--blue-light);border-radius:8px;outline:none;background:var(--white);color:var(--text);">
+      <input type="date" id="ei-date-${id}" value="${e.date}" style="flex:1;min-width:110px;font-family:'DM Sans',sans-serif;font-size:12px;padding:7px 10px;border:1.5px solid var(--blue-light);border-radius:8px;outline:none;background:var(--white);color:var(--text);">
+      <input type="date" id="ei-due-${id}" value="${e.due||''}" style="flex:1;min-width:110px;font-family:'DM Sans',sans-serif;font-size:12px;padding:7px 10px;border:1.5px solid var(--blue-light);border-radius:8px;outline:none;background:var(--white);color:var(--text);">
+      <input id="ei-amt-${id}" value="${fmtInput(e.amount)}" placeholder="Tutar" oninput="formatCurrency(this)" style="flex:1;min-width:90px;font-family:'DM Sans',sans-serif;font-size:12px;padding:7px 10px;border:1.5px solid var(--blue-light);border-radius:8px;outline:none;background:var(--white);color:var(--text);">
+      <button class="btn-save-inline" onclick="saveExpense('${id}','${side}')">✔ Kaydet</button>
+      <button class="btn-del" onclick="renderOrtak()">✕</button>
+    </div>`;
+}
+
+function saveExpense(id, side) {
+  const arr = state[side+'Expenses'];
+  const i = arr.findIndex(x => x.id===id);
+  if (i < 0) return;
+  const desc = document.getElementById('ei-desc-'+id).value.trim();
+  const date = document.getElementById('ei-date-'+id).value;
+  const due = document.getElementById('ei-due-'+id).value;
+  const amount = parseCurrency(document.getElementById('ei-amt-'+id).value);
+  if (!desc || isNaN(amount) || amount <= 0) { showToast('⚠️ Geçersiz değer'); return; }
+  arr[i] = { ...arr[i], desc, date, due, amount };
+  save(); syncWithFirebase(); renderOrtak();
+  showToast('✅ Güncellendi');
+}
+
+// ===================== RENDER ORTAK (ORIGINAL + EDIT BUTTON ADDED) =====================
+function renderOrtak() {
+  ['left','right'].forEach(side => {
+    const arr = state[side+'Expenses'];
+    const name = side==='left' ? state.leftName : state.rightName;
+    const total = arr.reduce((s,e) => s+e.amount, 0);
+    const half = total/2;
+    document.getElementById(side+'-col-name').textContent = name;
+    document.getElementById(side+'-badge').textContent = fmt(total);
+    document.getElementById(side+'-total').textContent = fmt(total);
+    document.getElementById(side+'-half').textContent = 'Payı: ' + fmt(half);
+    const listEl = document.getElementById(side+'-list');
+    if (arr.length===0) {
+      listEl.innerHTML = '<div class="empty-state" style="padding:24px 0">Henüz harcama yok.</div>';
+    } else {
+      listEl.innerHTML = arr.map(e => `
+        <div class="expense-item ${e.paid?'paid':''}" id="item-${e.id}">
+          <div style="flex:1">
+            <div class="exp-desc">${e.desc}</div>
+            <div style="display:flex;gap:10px;margin-top:3px">
+              <span class="exp-date">📅 ${e.date}</span>
+              ${e.due ? `<span class="exp-due">⏰ ${e.due}</span>` : ''}
+            </div>
+          </div>
+          <div class="exp-amount">${fmt(e.amount)}</div>
+          <button class="btn-edit-sm" onclick="editExpense('${e.id}','${side}')">✏️</button>
+          <button class="btn-paid ${e.paid?'is-paid':'unpaid'}" onclick="togglePaid('${side}','${e.id}')">
+            ${e.paid ? '↩ Geri Al' : '✓ Ödendi'}
+          </button>
+          <button class="btn-del" onclick="deleteExp('${side}','${e.id}')">✕</button>
+        </div>`).join('');
+    }
+  });
+
+  const lt = state.leftExpenses.reduce((s,e)=>s+e.amount,0);
+  const rt = state.rightExpenses.reduce((s,e)=>s+e.amount,0);
+  const ltU = state.leftExpenses.filter(e=>!e.paid).reduce((s,e)=>s+e.amount,0);
+  const rtU = state.rightExpenses.filter(e=>!e.paid).reduce((s,e)=>s+e.amount,0);
+  const lh=lt/2, rh=rt/2;
+  document.getElementById('left-label-sum').textContent = state.leftName;
+  document.getElementById('right-label-sum').textContent = state.rightName;
+  document.getElementById('left-total-sum').textContent = fmt(lt);
+  document.getElementById('right-total-sum').textContent = fmt(rt);
+  document.getElementById('left-half-sum').textContent = 'Payı: '+fmt(lh);
+  document.getElementById('right-half-sum').textContent = 'Payı: '+fmt(rh);
+  const diff = ltU-rtU;
+  let bal;
+  if (Math.abs(diff)<0.01) bal='⚖️ Denge Sağlandı';
+  else if (diff>0) bal=`${state.rightName} → ${state.leftName}: ${fmt(diff/2)}`;
+  else bal=`${state.leftName} → ${state.rightName}: ${fmt(Math.abs(diff)/2)}`;
+  document.getElementById('balance-chip').textContent = bal;
+  document.getElementById('ortak-count-badge').textContent = (state.leftExpenses.length+state.rightExpenses.length)+' kayıt';
+}
+
+// ===================== NAME EDIT =====================
+function editName(side) {
+  editingNameSide = side;
+  document.getElementById('modal-input').value = side==='left' ? state.leftName : state.rightName;
+  document.getElementById('name-modal').classList.add('open');
+  setTimeout(() => document.getElementById('modal-input').focus(), 50);
+}
+function closeModal() { document.getElementById('name-modal').classList.remove('open'); }
+function confirmName() {
+  const val = document.getElementById('modal-input').value.trim().toUpperCase();
+  if (!val) return;
+  if (editingNameSide==='left') state.leftName=val; else state.rightName=val;
+  save(); syncWithFirebase(); renderOrtak(); closeModal();
+}
+document.getElementById('modal-input').addEventListener('keydown', e => { if(e.key==='Enter') confirmName(); });
+document.getElementById('name-modal').addEventListener('click', e => { if(e.target===e.currentTarget) closeModal(); });
+
+// ===================== GENEL - ORIGINAL FUNCTIONS (UNTOUCHED) =====================
+function addGenel() {
+  const desc = document.getElementById('g-desc').value.trim();
+  const date = document.getElementById('g-date').value || todayStr();
+  const due = document.getElementById('g-due').value;
+  const amount = parseCurrency(document.getElementById('g-amount').value);
+  if (!desc || isNaN(amount) || amount <= 0) { showToast('⚠️ Açıklama ve geçerli tutar giriniz'); return; }
+  state.genelExpenses.push({ id:uid(), desc, date, due, amount, paid:false, selected:false });
+  save(); syncWithFirebase(); renderGenel();
+  document.getElementById('g-desc').value = '';
+  document.getElementById('g-amount').value = '';
+}
+
+function setFilter(f) {
+  genelFilter=f;
+  ['all','paid','unpaid'].forEach(x => document.getElementById('filter-'+x).classList.toggle('active',x===f));
+  renderGenel();
+}
+
+function toggleSelectAll(cb) {
+  state.genelExpenses.forEach(e => { e.selected=cb.checked; });
+  renderGenel();
+}
+
+function toggleGSelect(id) {
+  const e = state.genelExpenses.find(x=>x.id===id);
+  if (e) e.selected=!e.selected;
+  renderGenel();
+}
+
+function toggleGPaid(id) {
+  const e = state.genelExpenses.find(x=>x.id===id);
+  if (e) { e.paid=!e.paid; save(); syncWithFirebase(); renderGenel(); }
+}
+
+function deleteGenel(id) {
+  state.genelExpenses = state.genelExpenses.filter(e=>e.id!==id);
+  save(); syncWithFirebase(); renderGenel();
+}
+
+function bulkDelete() {
+  state.genelExpenses = state.genelExpenses.filter(e=>!e.selected);
+  save(); syncWithFirebase(); renderGenel();
+}
+
+// ===================== GENEL EDIT (NEW) =====================
+function editGenelRow(id) { _editingGenelId=id; renderGenel(); }
+function cancelGenelEdit() { _editingGenelId=null; renderGenel(); }
+function saveGenelRow(id) {
+  const e = state.genelExpenses.find(x=>x.id===id);
+  if (!e) return;
+  const desc = document.getElementById('gei-desc-'+id)?.value.trim();
+  const date = document.getElementById('gei-date-'+id)?.value;
+  const due = document.getElementById('gei-due-'+id)?.value;
+  const amount = parseCurrency(document.getElementById('gei-amt-'+id)?.value);
+  if (!desc || isNaN(amount) || amount<=0) { showToast('⚠️ Geçersiz değer'); return; }
+  e.desc=desc; e.date=date; e.due=due; e.amount=amount;
+  _editingGenelId=null;
+  save(); syncWithFirebase(); renderGenel();
+  showToast('✅ Güncellendi');
+}
+
+// ===================== RENDER GENEL (ORIGINAL + EDIT BUTTON ADDED) =====================
+function renderGenel() {
+  const search=(document.getElementById('genel-search').value||'').toLowerCase();
+  let arr = state.genelExpenses.filter(e => {
+    if (genelFilter==='paid' && !e.paid) return false;
+    if (genelFilter==='unpaid' && e.paid) return false;
+    if (search && !e.desc.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  const tbody = document.getElementById('genel-tbody');
+  document.getElementById('genel-empty').style.display = arr.length?'none':'block';
+  const inputStyle = `style="font-family:'DM Sans',sans-serif;font-size:12px;padding:6px 8px;border:1.5px solid var(--blue-light);border-radius:7px;outline:none;background:var(--white);color:var(--text);width:100%;"`;
+  tbody.innerHTML = arr.map(e => {
+    if (_editingGenelId===e.id) {
+      return `<tr class="editing-row">
+        <td></td>
+        <td><input id="gei-desc-${e.id}" value="${e.desc.replace(/"/g,'&quot;')}" ${inputStyle}></td>
+        <td><input type="date" id="gei-date-${e.id}" value="${e.date}" ${inputStyle}></td>
+        <td><input type="date" id="gei-due-${e.id}" value="${e.due||''}" ${inputStyle}></td>
+        <td><input id="gei-amt-${e.id}" value="${fmtInput(e.amount)}" oninput="formatCurrency(this)" ${inputStyle}></td>
+        <td colspan="2" style="white-space:nowrap">
+          <button class="btn-save-inline" onclick="saveGenelRow('${e.id}')">✔ Kaydet</button>
+          <button class="btn-del" onclick="cancelGenelEdit()" style="margin-left:6px">✕</button>
+        </td>
+      </tr>`;
+    }
+    return `<tr class="${e.paid?'paid-row':''}">
+      <td class="td-check"><input type="checkbox" ${e.selected?'checked':''} onchange="toggleGSelect('${e.id}')"></td>
+      <td class="td-desc">${e.desc}</td>
+      <td>${e.date}</td>
+      <td>${e.due||'—'}</td>
+      <td class="td-amount">${fmt(e.amount)}</td>
+      <td>
+        <button class="btn-paid ${e.paid?'is-paid':'unpaid'}" onclick="toggleGPaid('${e.id}')">
+          ${e.paid?'↩ Geri Al':'✓ Ödendi'}
+        </button>
+      </td>
+      <td style="white-space:nowrap;text-align:center">
+        <button class="btn-edit-sm" onclick="editGenelRow('${e.id}')">✏️</button>
+        <button class="btn-del" onclick="deleteGenel('${e.id}')">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+  const total = arr.reduce((s,e)=>s+e.amount,0);
+  document.getElementById('genel-total').textContent = fmt(total);
+  document.getElementById('genel-count-badge').textContent = arr.length+' kayıt';
+}
+
+// ===================== EXPORT EXCEL (ORIGINAL UNTOUCHED) =====================
+function exportExcel() {
+  const data = state.genelExpenses.map(e=>({
+    'Açıklama':e.desc, 'Tarih':e.date, 'Son Tarih':e.due||'',
+    'Tutar':e.amount, 'Durum':e.paid?'Ödendi':'Ödenmedi'
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Harcamalar');
+  XLSX.writeFile(wb, 'odexa_harcamalar.xlsx');
+}
+
+// ===================== EXPORT PDF GENEL (ENHANCED) =====================
+function exportPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+
+  const drawHeader = () => {
+    doc.setFillColor(18,92,185); doc.rect(0,0,W/2,26,'F');
+    doc.setFillColor(27,158,221); doc.rect(W/2,0,W/2,26,'F');
+    if (_logoBase64) { try { doc.addImage(_logoBase64,'AUTO',8,3,28,18,'','FAST'); } catch(e){} }
+    doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.setTextColor(255,255,255);
+    doc.text('ODEXA', _logoBase64?40:14, 16);
+    doc.setFontSize(9); doc.setFont('helvetica','normal');
+    doc.text('Genel Harcama Raporu', W-14,11,{align:'right'});
+    doc.text(new Date().toLocaleDateString('tr-TR'), W-14,19,{align:'right'});
+  };
+
+  drawHeader();
+  let y=36;
+  const cols=[14,72,108,136,165];
+  const hdrs=['Aciklama','Tarih','Son Tarih','Tutar','Durum'];
+
+  doc.setFillColor(237,242,255); doc.rect(10,y-5,W-20,10,'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(18,92,185);
+  hdrs.forEach((h,i) => doc.text(h,cols[i],y));
+  y+=6; doc.setLineWidth(.4); doc.setDrawColor(18,92,185); doc.line(10,y,W-10,y); y+=5;
+
+  doc.setFont('helvetica','normal'); doc.setFontSize(8); let row=false;
+  state.genelExpenses.forEach(e => {
+    if (y>H-24) { doc.addPage(); drawHeader(); y=36; }
+    if (row) { doc.setFillColor(248,250,255); doc.rect(10,y-4,W-20,8,'F'); }
+    doc.setTextColor(e.paid?160:26, e.paid?50:34, e.paid?50:51);
+    doc.text((e.desc.length>32?e.desc.slice(0,30)+'...':e.desc),cols[0],y);
+    doc.text(e.date||'',cols[1],y);
+    doc.text(e.due||'-',cols[2],y);
+    doc.setFont('helvetica','bold');
+    doc.text(fmtPDF(e.amount),cols[3],y);
+    doc.setFont('helvetica','normal');
+    doc.setTextColor(e.paid?56:229, e.paid?161:62, e.paid?105:62);
+    doc.text(e.paid?'Odendi':'Odenmedi',cols[4],y);
+    doc.setTextColor(30,30,30); y+=8; row=!row;
+  });
+
+  y+=4; doc.setLineWidth(.4); doc.setDrawColor(18,92,185); doc.line(10,y,W-10,y); y+=6;
+  doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(18,92,185);
+  const total=state.genelExpenses.reduce((s,e)=>s+e.amount,0);
+  doc.text('TOPLAM:', cols[3]-20,y);
+  doc.text(fmtPDF(total),cols[3],y);
+  doc.setFontSize(7.5); doc.setTextColor(150,150,150); doc.setFont('helvetica','normal');
+  doc.text('Bu rapor ODEXA tarafindan olusturulmustur.',14,H-7);
+  doc.save('odexa_genel_raporu.pdf');
+}
+
+// ===================== EXPORT PDF ORTAK (NEW) =====================
+function exportPDFOrtak() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
+  const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
+  const mid=W/2;
+
+  const drawHeader = () => {
+    doc.setFillColor(18,92,185); doc.rect(0,0,mid,24,'F');
+    doc.setFillColor(27,158,221); doc.rect(mid,0,mid,24,'F');
+    if (_logoBase64) { try { doc.addImage(_logoBase64,'AUTO',8,3,26,16,'','FAST'); } catch(e){} }
+    doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(255,255,255);
+    doc.text('ODEXA', _logoBase64?38:14, 14);
+    doc.setFontSize(9); doc.setFont('helvetica','normal');
+    doc.text('Ortak Harcama Raporu', W-14,10,{align:'right'});
+    doc.text(new Date().toLocaleDateString('tr-TR'), W-14,18,{align:'right'});
+    doc.setDrawColor(255,255,255); doc.setLineWidth(.3);
+    doc.line(mid,0,mid,H);
+  };
+
+  drawHeader();
+  let y=32;
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(18,92,185);
+  doc.text(state.leftName,14,y);
+  doc.text(state.rightName,mid+8,y);
+  y+=4;
+  doc.setLineWidth(.3); doc.setDrawColor(200,210,230);
+  doc.line(14,y,mid-6,y); doc.line(mid+6,y,W-14,y); y+=8;
+
+  doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(30,30,30);
+  const maxR=Math.max(state.leftExpenses.length,state.rightExpenses.length);
+  for (let i=0;i<maxR;i++) {
+    if (y>H-30) { doc.addPage(); drawHeader(); y=32; }
+    const le=state.leftExpenses[i], re=state.rightExpenses[i];
+    if (le) {
+      doc.setTextColor(le.paid?155:26, le.paid?50:34, le.paid?50:51);
+      doc.text((le.desc.length>26?le.desc.slice(0,24)+'…':le.desc),14,y);
+      doc.text(le.date,88,y);
+      doc.setFont('helvetica','bold');
+      doc.text(fmtPDF(le.amount),118,y);
+      doc.setFont('helvetica','normal');
+      if (le.paid) { doc.setTextColor(56,161,105); doc.text('Odendi',144,y); }
+    }
+    if (re) {
+      doc.setTextColor(re.paid?155:26, re.paid?50:34, re.paid?50:51);
+      doc.text((re.desc.length>26?re.desc.slice(0,24)+'…':re.desc),mid+8,y);
+      doc.text(re.date,mid+82,y);
+      doc.setFont('helvetica','bold');
+      doc.text(fmtPDF(re.amount),mid+112,y);
+      doc.setFont('helvetica','normal');
+      if (re.paid) { doc.setTextColor(56,161,105); doc.text('Odendi',mid+138,y); }
+    }
+    doc.setTextColor(30,30,30); y+=9;
+  }
+
+  y+=4;
+  doc.setLineWidth(.4); doc.setDrawColor(18,92,185);
+  doc.line(14,y,mid-6,y); doc.line(mid+6,y,W-14,y); y+=7;
+  doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(18,92,185);
+  const lT=state.leftExpenses.reduce((s,e)=>s+e.amount,0);
+  const rT=state.rightExpenses.reduce((s,e)=>s+e.amount,0);
+  doc.text('Toplam: '+fmtPDF(lT), 14,y);
+  doc.text('1/2 Pay: '+fmtPDF(lT/2), 70,y);
+  doc.text('Toplam: '+fmtPDF(rT), mid+8,y);
+  doc.text('1/2 Pay: '+fmtPDF(rT/2), mid+64,y);
+
+  y+=8; doc.setFontSize(9.5);
+  const diff=state.leftExpenses.filter(e=>!e.paid).reduce((s,e)=>s+e.amount,0)-state.rightExpenses.filter(e=>!e.paid).reduce((s,e)=>s+e.amount,0);
+  if (Math.abs(diff)<.01) doc.text('Denge saglanmistir.',W/2,y,{align:'center'});
+  else if (diff>0) doc.text(state.rightName+' => '+state.leftName+': '+fmtPDF(diff/2),W/2,y,{align:'center'});
+  else doc.text(state.leftName+' => '+state.rightName+': '+fmtPDF(Math.abs(diff)/2),W/2,y,{align:'center'});
+
+  doc.setFontSize(7.5); doc.setTextColor(150,150,150); doc.setFont('helvetica','normal');
+  doc.text('Bu rapor ODEXA tarafindan olusturulmustur.',14,H-6);
+  doc.save('odexa_ortak_harcama.pdf');
+}
+
+function fmtPDF(n) { return 'TL '+Number(n).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+// ===================== IMPORT EXCEL ORTAK =====================
+function importExcelOrtak(event) {
+  const side = event.target.dataset.side || 'left';
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(ev.target.result, { type:'array', codepage:65001 });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { defval:'' });
+      let added=0;
+      rows.forEach(r => {
+        const desc = String(r['Açıklama']||r['Aciklama']||r['aciklama']||r['description']||'').trim();
+        const rawAmt = r['Tutar']||r['tutar']||r['Amount']||r['amount']||0;
+        const amount = parseCurrency(String(rawAmt));
+        if (!desc || isNaN(amount) || amount<=0) return;
+        const date = String(r['Tarih']||r['tarih']||r['Date']||'').slice(0,10)||todayStr();
+        const due = String(r['Son Tarih']||r['SonTarih']||r['due']||'').slice(0,10);
+        state[side+'Expenses'].push({ id:uid(), desc, date, due, amount, paid:false });
+        added++;
+      });
+      save(); syncWithFirebase(); renderOrtak();
+      showToast(`✅ ${added} satır eklendi (${side==='left'?state.leftName:state.rightName})`);
+    } catch(err) { showToast('❌ Excel hatası: '+err.message); }
+    event.target.value='';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ===================== IMPORT EXCEL GENEL =====================
+function importExcelGenel(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(ev.target.result, { type:'array', codepage:65001 });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { defval:'' });
+      let added=0;
+      rows.forEach(r => {
+        const desc = String(r['Açıklama']||r['Aciklama']||r['aciklama']||r['description']||'').trim();
+        const rawAmt = r['Tutar']||r['tutar']||r['Amount']||r['amount']||0;
+        const amount = parseCurrency(String(rawAmt));
+        if (!desc || isNaN(amount) || amount<=0) return;
+        const date = String(r['Tarih']||r['tarih']||r['Date']||'').slice(0,10)||todayStr();
+        const due = String(r['Son Tarih']||r['SonTarih']||r['due']||'').slice(0,10);
+        state.genelExpenses.push({ id:uid(), desc, date, due, amount, paid:false, selected:false });
+        added++;
+      });
+      save(); syncWithFirebase(); renderGenel();
+      showToast(`✅ ${added} satır eklendi`);
+    } catch(err) { showToast('❌ Excel hatası: '+err.message); }
+    event.target.value='';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ===================== IMPORT PDF =====================
+async function importPDF(event, target) {
+  const file = event.target.files[0]; if (!file) return;
+  showToast('📄 PDF işleniyor...');
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(arrayBuffer);
+    const pdfStr = new TextDecoder('latin1').decode(bytes);
+    let text='';
+    // Extract BT...ET blocks
+    const btBlocks = pdfStr.match(/BT[\s\S]*?ET/g)||[];
+    btBlocks.forEach(block=>{
+      (block.match(/\((.*?)\)\s*Tj/g)||[]).forEach(m=>{
+        const inner=m.match(/\((.*?)\)/); if(inner) text+=inner[1]+' ';
+      });
+      (block.match(/\[(.*?)\]\s*TJ/g)||[]).forEach(m=>{
+        (m.match(/\((.*?)\)/g)||[]).forEach(i=>{ text+=i.replace(/[()]/g,'')+' '; });
+      });
+    });
+    if (!text.trim()) { showToast('⚠️ PDF metin içermiyor veya taransa OCR gerekir.'); event.target.value=''; return; }
+    const lines = text.split(/\s{3,}|\n/).map(l=>l.trim()).filter(l=>l.length>2);
+    const amtRx=/(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?)/g;
+    const dtRx=/(\d{2}[./-]\d{2}[./-]\d{4}|\d{4}-\d{2}-\d{2})/;
+    let added=0;
+    lines.forEach(line=>{
+      const amounts=line.match(amtRx); if(!amounts) return;
+      let amount=NaN;
+      for(let i=amounts.length-1;i>=0;i--){const v=parseCurrency(amounts[i]);if(!isNaN(v)&&v>0&&v<10000000){amount=v;break;}}
+      if(isNaN(amount)||amount<=0) return;
+      let desc=line.replace(amtRx,'').replace(dtRx,'').replace(/[^a-zA-ZğüşıöçĞÜŞİÖÇ0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+      if(!desc||desc.length<2) desc='PDF Harcama';
+      const dtMatch=line.match(dtRx);
+      let date=todayStr();
+      if(dtMatch){const r=dtMatch[1];if(r.includes('-'))date=r;else{const p=r.split(/[./-]/);if(p[2]?.length===4)date=`${p[2]}-${p[1].padStart(2,'0')}-${p[0].padStart(2,'0')}`;}}
+      if(target==='ortak'){
+        const side=event.target.dataset.side||'left';
+        state[side+'Expenses'].push({id:uid(),desc,date,due:'',amount,paid:false});
+      } else {
+        state.genelExpenses.push({id:uid(),desc,date,due:'',amount,paid:false,selected:false});
+      }
+      added++;
+    });
+    save(); syncWithFirebase();
+    if(target==='ortak') renderOrtak(); else renderGenel();
+    showToast(`✅ PDF'den ${added} kayıt eklendi`);
+  } catch(err) { showToast('❌ PDF işlenemedi: '+err.message); }
+  event.target.value='';
+}
+
+// ===================== CHARTS (ORIGINAL UNTOUCHED) =====================
+function renderCharts() {
+  const lt=state.leftExpenses.reduce((s,e)=>s+e.amount,0);
+  const rt=state.rightExpenses.reduce((s,e)=>s+e.amount,0);
+
+  if (chartOrtakBar) chartOrtakBar.destroy();
+  chartOrtakBar=new Chart(document.getElementById('chart-ortak-bar'),{
+    type:'bar',
+    data:{labels:[state.leftName,state.rightName],datasets:[{label:'Toplam Harcama (₺)',data:[lt,rt],backgroundColor:['rgba(18,92,185,0.85)','rgba(27,158,221,0.85)'],borderRadius:10,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{grid:{color:'rgba(0,0,0,0.05)'}}}}
+  });
+
+  if (chartOrtakPie) chartOrtakPie.destroy();
+  chartOrtakPie=new Chart(document.getElementById('chart-ortak-pie'),{
+    type:'doughnut',
+    data:{labels:[state.leftName,state.rightName],datasets:[{data:[lt||0.001,rt||0.001],backgroundColor:['#125cb9','#1b9edd'],borderWidth:3,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}
+  });
+
+  const months={};
+  state.genelExpenses.forEach(e=>{
+    const m=e.date.slice(0,7);
+    if(!months[m])months[m]={paid:0,unpaid:0};
+    if(e.paid)months[m].paid+=e.amount; else months[m].unpaid+=e.amount;
+  });
+  const mKeys=Object.keys(months).sort();
+  if (chartGenelMonthly) chartGenelMonthly.destroy();
+  chartGenelMonthly=new Chart(document.getElementById('chart-genel-monthly'),{
+    type:'bar',
+    data:{labels:mKeys.length?mKeys:['—'],datasets:[
+      {label:'Ödendi',data:mKeys.map(m=>months[m].paid),backgroundColor:'rgba(56,161,105,0.8)',borderRadius:8,borderSkipped:false},
+      {label:'Ödenmedi',data:mKeys.map(m=>months[m].unpaid),backgroundColor:'rgba(229,62,62,0.7)',borderRadius:8,borderSkipped:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{stacked:false},y:{stacked:false,grid:{color:'rgba(0,0,0,0.05)'}}}}
+  });
+
+  const paidTotal=state.genelExpenses.filter(e=>e.paid).reduce((s,e)=>s+e.amount,0);
+  const unpaidTotal=state.genelExpenses.filter(e=>!e.paid).reduce((s,e)=>s+e.amount,0);
+  if (chartPaidStatus) chartPaidStatus.destroy();
+  chartPaidStatus=new Chart(document.getElementById('chart-paid-status'),{
+    type:'pie',
+    data:{labels:['Ödendi','Ödenmedi'],datasets:[{data:[paidTotal||0.001,unpaidTotal||0.001],backgroundColor:['rgba(56,161,105,0.85)','rgba(229,62,62,0.75)'],borderWidth:3,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}
+  });
+}
+
+// ===================== DARK MODE (ORIGINAL UNTOUCHED) =====================
+function toggleDark() {
+  document.body.classList.toggle('dark');
+  document.querySelector('.dark-toggle').textContent = document.body.classList.contains('dark')?'☀️':'🌙';
+}
+
+// ===================== INIT =====================
+load();
+setFilter('all');
+renderOrtak();
+renderGenel();
+</script>
+</body>
+</html>
